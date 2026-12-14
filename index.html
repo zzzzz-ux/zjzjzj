@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2423班春季高考模拟</title>
+
+<!-- ============================================================
+     Pyodide 走 CDN（浏览器端 Python 运行时）
+     若加载失败，系统会自动降级为「仅判分不运行」并友好提示
+     ============================================================ -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+
+<style>
+/* ============================================================
+   样式区：整体布局 / 组件 / 状态色
+   ============================================================ */
+:root{
+  --primary:#1a5fb4; --primary-d:#144a8f; --accent:#e66100;
+  --ok:#2ec27e; --warn:#f5a623; --err:#e01b24; --gray:#8a8a8a;
+  --bg:#f4f6f9; --card:#ffffff; --line:#e2e6ec; --txt:#22272e;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","WenQuanYi Micro Hei",sans-serif;
+  background:var(--bg); color:var(--txt); font-size:15px; line-height:1.6;
+  padding-bottom:72px; /* 给底部操作栏留位 */
+}
+button{font-family:inherit; cursor:pointer;}
+.hidden{display:none !important;}
+
+/* 顶部栏 */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(90deg,var(--primary),var(--primary-d));
+  color:#fff; padding:12px 20px; display:flex; align-items:center;
+  justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
+.topbar h1{font-size:19px; margin:0; font-weight:600; letter-spacing:.5px;}
+.timer{
+  background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35);
+  padding:6px 14px; border-radius:20px; font-variant-numeric:tabular-nums;
+  font-size:16px; font-weight:600; min-width:120px; text-align:center;
+}
+.timer.urgent{background:var(--err); border-color:#fff; animation:blink 1s infinite;}
+@keyframes blink{50%{opacity:.55;}}
+
+/* 科目 Tab */
+.tabs{display:flex; gap:8px; padding:12px 20px 0; background:var(--bg);}
+.tab{
+  padding:9px 22px; border:1px solid var(--line); border-bottom:none;
+  background:#e9edf2; border-radius:8px 8px 0 0; font-size:15px; color:#555;
+}
+.tab.active{background:var(--card); color:var(--primary); font-weight:700; border-color:var(--line);}
+
+/* 主体 */
+.main{max-width:960px; margin:0 auto; padding:16px 20px 24px;}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:10px;
+  padding:18px 20px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.04);
+}
+.card h3{margin:0 0 10px; font-size:16px; color:var(--primary-d);
+  border-left:4px solid var(--primary); padding-left:10px;}
+.badge{display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px;
+  background:#eef4fb; color:var(--primary); margin-left:8px; vertical-align:middle;}
+.badge.auto{background:#e6f7ee; color:#1c8a53;}
+.badge.manual{background:#fdf0e0; color:#b36b00;}
+
+/* 选择题 */
+.q-stem{font-weight:600; margin-bottom:12px;}
+.opts{display:flex; flex-direction:column; gap:8px;}
+.opt{
+  display:flex; align-items:flex-start; gap:10px; padding:10px 12px;
+  border:1px solid var(--line); border-radius:8px; cursor:pointer; transition:.15s;
+}
+.opt:hover{border-color:var(--primary);}
+.opt.selected{border-color:var(--primary); background:#eef4fb;}
+.opt .k{font-weight:700; color:var(--primary); min-width:22px;}
+
+/* 填空 / 代码 */
+.blank-row{margin:10px 0;}
+.blank-row label{display:block; font-size:13px; color:#555; margin-bottom:4px;}
+.blank-row input, .net-input{
+  width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px;
+  font-family:Consolas,Menlo,monospace; font-size:14px;
+}
+.blank-row input:focus, .net-input:focus{outline:none; border-color:var(--primary);}
+pre.code{
+  background:#1e1e1e; color:#dcdcdc; padding:14px; border-radius:8px;
+  overflow-x:auto; font-family:Consolas,Menlo,monospace; font-size:14px; line-height:1.7;
+}
+pre.code .hole{color:#569cd6; font-weight:700;}
+.btn{
+  border:none; border-radius:7px; padding:8px 16px; font-size:14px; font-weight:600;
+  background:var(--primary); color:#fff; transition:.15s;
+}
+.btn:hover{background:var(--primary-d);}
+.btn.ghost{background:#fff; color:var(--primary); border:1px solid var(--primary);}
+.btn.ghost:hover{background:#eef4fb;}
+.btn.orange{background:var(--accent);} .btn.orange:hover{background:#c95300;}
+.btn:disabled{opacity:.5; cursor:not-allowed;}
+.result-box{
+  margin-top:10px; padding:10px 12px; border-radius:8px; background:#0d1117;
+  color:#7ee787; font-family:Consolas,monospace; font-size:13px; white-space:pre-wrap;
+  max-height:220px; overflow:auto;
+}
+.result-box.err{color:#ff9aa0;}
+.hint{font-size:12px; color:var(--gray); margin-top:6px;}
+
+/* 三视图画布区 */
+.cv-toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0;}
+.cv-toolbar .seg{display:flex; border:1px solid var(--line); border-radius:7px; overflow:hidden;}
+.cv-toolbar .seg button{border:none; background:#fff; padding:6px 12px; font-size:13px;}
+.cv-toolbar .seg button.on{background:var(--primary); color:#fff;}
+.cv-wrap{border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff;}
+canvas{display:block; width:100%; height:auto; cursor:crosshair; touch-action:none;}
+
+/* 底部操作栏 */
+.bottombar{
+  position:fixed; left:0; right:0; bottom:0; z-index:60;
+  background:var(--card); border-top:1px solid var(--line);
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  padding:10px 16px; box-shadow:0 -2px 8px rgba(0,0,0,.08);
+}
+.bottombar .btn{padding:9px 20px;}
+
+/* 答题卡弹窗 */
+.mask{
+  position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:100;
+  display:flex; align-items:center; justify-content:center;
+}
+.modal{
+  background:#fff; border-radius:12px; padding:22px 24px; max-width:560px; width:92%;
+  max-height:86vh; overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,.25);
+}
+.modal h2{margin:0 0 14px; font-size:18px;}
+.modal .close{float:right; background:none; border:none; font-size:22px; color:#888;}
+.sheet-sec{margin-bottom:16px;}
+.sheet-sec h4{margin:0 0 8px; font-size:14px; color:var(--primary-d);}
+.grid{display:grid; grid-template-columns:repeat(6,1fr); gap:8px;}
+.cell{
+  aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;
+  border:1px solid var(--line); border-radius:7px; font-size:13px; cursor:pointer;
+  background:#fff;
+}
+.cell.answered{background:#e6f7ee; border-color:var(--ok); color:#1c8a53;}
+.cell.current{outline:2px solid var(--primary); outline-offset:1px;}
+.cell.big{aspect-ratio:auto; padding:8px 4px; font-size:12px;}
+.legend{display:flex; gap:14px; font-size:12px; color:#666; margin:6px 0 0;}
+.legend i{display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px;}
+
+/* 得分明细 */
+.score-row{display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed var(--line);}
+.score-row.total{font-weight:700; font-size:16px; border-bottom:none; color:var(--primary-d);}
+.detail-line{font-size:13px; color:#555; padding:3px 0;}
+.right{color:var(--ok); font-weight:600;} .wrong{color:var(--err); font-weight:600;}
+
+.note{
+  background:#fff8e6; border:1px solid #f0d98a; border-radius:8px;
+  padding:10px 14px; font-size:13px; color:#7a5b00; margin:10px 0;
+}
+.toast{
+  position:fixed; left:50%; bottom:86px; transform:translateX(-50%);
+  background:rgba(0,0,0,.82); color:#fff; padding:9px 18px; border-radius:20px;
+  font-size:14px; z-index:200; opacity:0; transition:.25s; pointer-events:none;
+}
+.toast.show{opacity:1;}
+.locked{opacity:.6; pointer-events:none;}
+</style>
+</head>
+<body>
+
+<!-- ===================== 顶部栏 ===================== -->
+<div class="topbar">
+  <h1>2423班春季高考上机模拟考试</h1>
+  <div class="timer" id="timer">90:00</div>
+</div>
+
+<!-- ===================== 科目 Tab ===================== -->
+<div class="tabs">
+  <button class="tab active" data-subj="it" id="tab-it">信息技术</button>
+  <button class="tab" data-subj="gt" id="tab-gt">通用技术</button>
+</div>
+
+<!-- ===================== 主体 ===================== -->
+<div class="main" id="main"></div>
+
+<!-- ===================== 底部操作栏 ===================== -->
+<div class="bottombar">
+  <button class="btn ghost" id="btn-prev">← 上一题</button>
+  <button class="btn ghost" id="btn-next">下一题 →</button>
+  <button class="btn" id="btn-sheet">答题卡</button>
+  <button class="btn orange" id="btn-submit">交卷</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================================================================
+ * 云南省春季高考上机模拟考试 —— 单文件纯前端实现
+ * 分区索引（Ctrl+F 定位）：
+ *   [区 1] 数据配置区  (EXAM_DATA)
+ *   [区 2] 工具函数 / 判分公共逻辑
+ *   [区 3] 选择题模块
+ *   [区 4] Python 补空模块（Pyodide 运行）
+ *   [区 5] 计算机网络填空题模块
+ *   [区 6] 三视图补线模块（Canvas）
+ *   [区 7] 答题卡 / 交卷 / 得分明细
+ *   [区 8] 路由与初始化
+ * ================================================================ */
+
+/* ================================================================
+ * [区 1] 数据配置区
+ * ----------------------------------------------------------------
+ * 所有题目由本对象驱动，UI 与题目解耦。
+ * 替换题库 = 改这里；无需动渲染逻辑。
+ * 结构：
+ *   EXAM_DATA.meta         考试元信息（时长等）
+ *   EXAM_DATA[subject]     每个科目：{name, fullScore, choice[], big[]}
+ *     choice[]: {id, stem, options:[4], answer:0-3}
+ *     big[]   : {type, title, score, ...}  type ∈ python_fill|net_fill|three_view|placeholder
+ * ================================================================ */
+const EXAM_DATA = {
+  meta: { durationMin: 90, title: "云南省班春季高考上机模拟考试" },
+
+  /* ---------------- 信息技术（150 分） ---------------- */
+  it: {
+    name: "信息技术", fullScore: 150,
+    choiceScore: 60,          // 12 × 5
+    choice: buildPlaceholders("信息技术", 12),
+    big: [
+      /* 大题一：Python 程序补空（60 分，示例 1 题占满，可继续追加） */
+      {
+        type: "python_fill",
+        id: "it_py_1",
+        title: "大题一 · Python 程序补空",
+        score: 60,
+        desc: "补全下面程序：计算 1 到 100 所有整数的累加和并输出。请在 ___1___、___2___ 处填入代码。",
+        template:
+          "total = 0\n" +
+          "for i in ___1___:\n" +
+          "    ___2___\n" +
+          "print(total)",
+        // 空位按模板中 ___n___ 的出现顺序与 id 对应
+        blanks: [
+          { id: "p1", label: "空 1（___1___）", score: 10,
+            answer: "range(1, 101)",
+            accept: ["range(1,101)", "range(1, 101)"] },
+          { id: "p2", label: "空 2（___2___）", score: 10,
+            answer: "total += i",
+            accept: ["total=total+i", "total = total + i", "total+=i"] }
+        ]
+      },
+      /* 大题二：计算机网络（30 分，示例 1 题占满） */
+      {
+        type: "net_fill",
+        id: "it_net_1",
+        title: "大题二 · 计算机网络",
+        score: 30,
+        desc: "根据要求填写下列网络参数（不区分大小写、忽略空格）。",
+        blanks: [
+          { id: "n1", label: "HTTP 默认使用的传输层协议（TCP/UDP）", score: 8,
+            answer: "TCP", accept: [] },
+          { id: "n2", label: "HTTP 默认端口号", score: 8,
+            answer: "80", accept: [] },
+          { id: "n3", label: "HTTPS 默认端口号", score: 8,
+            answer: "443", accept: [] },
+          { id: "n4", label: "OSI 七层模型中，IP 协议所在层的名称", score: 6,
+            answer: "网络层", accept: ["网络层", "网络"] }
+        ]
+      }
+    ]
+  },
+
+  /* ---------------- 通用技术（150 分） ---------------- */
+  gt: {
+    name: "通用技术", fullScore: 150,
+    choiceScore: 60,
+    choice: buildPlaceholders("通用技术", 12),
+    big: [
+      /* 大题一：三视图补线（30 分） */
+      {
+        type: "three_view",
+        id: "gt_view_1",
+        title: "大题一 · 三视图补线",
+        score: 30,
+        desc: "下图为一个 L 形阶梯块的轴测图与三视图底图。请在主视图/俯视图/左视图中补画缺失的轮廓线（实线表示可见棱线，虚线表示不可见棱线）。",
+        // 底图：轴测实体 + 三个视图框。坐标基于 viewBox 0 0 360 260
+        baseSvg: buildThreeViewBaseSvg(),
+        // 标准答案线（学生画线与之一一匹配给分）
+        lines: [
+          { id: "l1", view: "front", score: 8, type: "solid",
+            x1: 60, y1: 150, x2: 60, y2: 200, tolerance: 10,
+            desc: "主视图：阶梯台阶级竖线" },
+          { id: "l2", view: "front", score: 6, type: "dashed",
+            x1: 110, y1: 150, x2: 110, y2: 200, tolerance: 10,
+            desc: "主视图：后方不可见棱线（虚线）" },
+          { id: "l3", view: "top", score: 8, type: "solid",
+            x1: 230, y1: 120, x2: 290, y2: 120, tolerance: 10,
+            desc: "俯视图：台阶分界线" },
+          { id: "l4", view: "left", score: 8, type: "solid",
+            x1: 60, y1: 40, x2: 110, y2: 40, tolerance: 10,
+            desc: "左视图：顶部轮廓线" }
+        ]
+      },
+      /* 大题二：预留占位（60 分），后续补内容 */
+      {
+        type: "placeholder",
+        id: "gt_ph_1",
+        title: "大题二 · 预留题（待补充考点）",
+        score: 60,
+        desc: "本题为后续迭代预留位置，暂不计分。"
+      }
+    ]
+  }
+};
+
+/* 生成 12 道占位选择题 */
+function buildPlaceholders(subjectName, n) {
+  const arr = [];
+  for (let i = 1; i <= n; i++) {
+    const ans = Math.floor(Math.random() * 4); // 占位：答案随机
+    arr.push({
+      id: subjectName + "_c" + i,
+      stem: `第 ${i} 题`,
+      options: ["选项 A", "选项 B", "选项 C", "选项 D"],
+      answer: ans
+    });
+  }
+  return arr;
+}
+
+/* 生成三视图底图 SVG：轴测实体 + 主视/俯视/左视三个 100×100 框 */
+function buildThreeViewBaseSvg() {
+  return `
+  <svg viewBox="0 0 360 260" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">
+    <!-- 轴测图（L 形阶梯块，右上区域） -->
+    <g stroke="#333" stroke-width="1.4" fill="none">
+      <polygon points="250,30 320,50 320,110 250,90" fill="#f2f2f2"/>
+      <polygon points="250,90 320,110 320,180 250,160" fill="#e8e8e8"/>
+      <polygon points="250,30 250,90 250,160" />
+      <polyline points="320,50 320,110 320,180"/>
+      <line x1="250" y1="90" x2="320" y2="110"/>
+      <!-- 缺口暗示线 -->
+      <line x1="285" y1="40" x2="285" y2="100" stroke-dasharray="4 3" stroke="#999"/>
+    </g>
+    <text x="255" y="200" font-size="11" fill="#666">轴测图</text>
+
+    <!-- 主视图框（左下） -->
+    <g>
+      <rect x="60" y="140" width="50" height="60" fill="none" stroke="#333" stroke-width="1.4"/>
+      <line x1="60" y1="150" x2="110" y2="150" stroke="#333" stroke-width="1.2"/>
+      <text x="60" y="215" font-size="11" fill="#666">主视图</text>
+    </g>
+    <!-- 俯视图框（中下） -->
+    <g>
+      <rect x="230" y="100" width="60" height="50" fill="none" stroke="#333" stroke-width="1.4"/>
+      <text x="230" y="165" font-size="11" fill="#666">俯视图</text>
+    </g>
+    <!-- 左视图框（左上） -->
+    <g>
+      <rect x="60" y="20" width="50" height="60" fill="none" stroke="#333" stroke-width="1.4"/>
+      <line x1="60" y1="40" x2="110" y2="40" stroke="#333" stroke-width="1.2"/>
+      <text x="60" y="95" font-size="11" fill="#666">左视图</text>
+    </g>
+  </svg>`;
+}
+
+/* ================================================================
+ * [区 2] 工具函数 / 判分公共逻辑
+ * ================================================================ */
+const $  = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function toast(msg, ms = 1800) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+/* 规范化字符串：去空格、转小写、去首尾标点，用于填空比对 */
+function normalize(s) {
+  if (s == null) return "";
+  return String(s)
+    .replace(/\s+/g, "")
+    .replace(/[，。；;,.！!？?"'`]/g, "")
+    .toLowerCase();
+}
+
+/* 填空判分：标准答案 or 白名单等价写法命中即给分 */
+function judgeBlank(userVal, blank) {
+  const u = normalize(userVal);
+  if (!u) return false;
+  const pool = [blank.answer].concat(blank.accept || []);
+  return pool.some(a => normalize(a) === u);
+}
+
+/* 状态容器：记录学生作答与是否交卷 */
+const State = {
+  subject: "it",          // 当前科目
+  qIndex: 0,              // 当前题目序号（选择题 0-11，大题从 12 起）
+  submitted: false,
+  answers: {              // 选择：{ it_c1: 2, ... }
+    choice: {},
+    // Python/网络填空：{ it_py_1: {p1:"...", p2:"..."}, ... }
+    fill: {},
+    // 三视图：{ gt_view_1: [ {x1,y1,x2,y2,type}, ... ] }
+    draw: {}
+  },
+  marked: {}              // 答题卡标记：{ it_c1:true }
+};
+
+/* 题目扁平索引：把一科的选择题+大题排成线性序列，便于上/下一题 */
+function flatList(subj) {
+  const cfg = EXAM_DATA[subj];
+  const list = [];
+  cfg.choice.forEach((c, i) => list.push({ kind: "choice", data: c, no: i + 1 }));
+  cfg.big.forEach((b, i) => list.push({ kind: "big", data: b, no: cfg.choice.length + i + 1 }));
+  return list;
+}
+
+/* ================================================================
+ * [区 3] 选择题模块
+ * ================================================================ */
+function renderChoice(q, subj) {
+  const saved = State.answers.choice[q.id];
+  const optsHTML = q.options.map((op, i) => {
+    const k = "ABCD"[i];
+    const sel = saved === i ? "selected" : "";
+    return `<div class="opt ${sel}" data-idx="${i}">
+              <span class="k">${k}</span><span>${op}</span>
+            </div>`;
+  }).join("");
+
+  return `
+  <div class="card" data-qid="${q.id}">
+    <h3>单选题
+      <span class="badge auto">机器判分</span>
+    </h3>
+    <div class="q-stem">${q.stem}</div>
+    <div class="opts">${optsHTML}</div>
+  </div>`;
+}
+
+function bindChoice(root, q) {
+  $$(".opt", root).forEach(el => {
+    el.onclick = () => {
+      if (State.submitted) return;
+      $$(".opt", root).forEach(o => o.classList.remove("selected"));
+      el.classList.add("selected");
+      State.answers.choice[q.id] = parseInt(el.dataset.idx, 10);
+      refreshSheetIfOpen();
+    };
+  });
+}
+
+/* ================================================================
+ * [区 4] Python 补空模块（重点：可运行 + 判分）
+ * ----------------------------------------------------------------
+ * - 运行：把学生填入内容替换回 template，用 Pyodide 执行，捕获 stdout
+ * - 判分：交卷时按 blanks[].answer / accept 规范化比对
+ * ================================================================ */
+let pyodideReady = null;
+let pyodideInstance = null;
+
+/* 懒加载 Pyodide（首次较慢，需联网 CDN） */
+function ensurePyodide() {
+  if (pyodideReady) return pyodideReady;
+  pyodideReady = (async () => {
+    if (typeof loadPyodide === "undefined") {
+      throw new Error("Pyodide 脚本未加载（请检查网络 / CDN）");
+    }
+    pyodideInstance = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.24.1/full/" });
+    return pyodideInstance;
+  })();
+  return pyodideReady;
+}
+
+/* 把模板中的 ___n___ 依次替换为学生输入；未填的保留原占位便于报错定位 */
+function buildPythonSource(big, fillVals) {
+  let code = big.template;
+  big.blanks.forEach((b, i) => {
+    const hole = "___" + (i + 1) + "___";
+    const val = (fillVals[b.id] || "").trim();
+    code = code.split(hole).join(val || hole);
+  });
+  return code;
+}
+
+function renderPythonFill(big, subj) {
+  State.answers.fill[big.id] = State.answers.fill[big.id] || {};
+  const fillVals = State.answers.fill[big.id];
+
+  const blanksHTML = big.blanks.map((b, i) => `
+    <div class="blank-row">
+      <label>${b.label}（${b.score} 分）</label>
+      <input type="text" data-bid="${b.id}"
+             value="${(fillVals[b.id] || "").replace(/"/g, "&quot;")}"
+             placeholder="在此填写代码…" ${State.submitted ? "disabled" : ""}>
+    </div>`).join("");
+
+  // 高亮模板中的空位
+  const codeHTML = big.template
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/___(\d+)___/g, '<span class="hole">___$1___</span>');
+
+  return `
+  <div class="card" data-qid="${big.id}">
+    <h3>${big.title}（共 ${big.score} 分）
+      <span class="badge auto">机器判分</span>
+    </h3>
+    <div class="q-stem">${big.desc}</div>
+    <pre class="code"><code>${codeHTML}</code></pre>
+    ${blanksHTML}
+    <div style="margin-top:10px;">
+      <button class="btn" id="btn-run-py">▶ 运行程序</button>
+      <span class="hint" style="margin-left:8px;">首次加载 Pyodide 较慢，请耐心等待（需联网 CDN）</span>
+    </div>
+    <div class="result-box hidden" id="py-out"></div>
+    <div class="note">⚠ 运行结果仅表示程序能否运行、输出是什么，<b>不代表本题得分</b>；得分以交卷后按标准答案比对为准。</div>
+  </div>`;
+}
+
+function bindPythonFill(root, big) {
+  // 记录输入
+  $$("input[data-bid]", root).forEach(inp => {
+    inp.oninput = () => {
+      State.answers.fill[big.id][inp.dataset.bid] = inp.value;
+    };
+  });
+  // 运行
+  const runBtn = $("#btn-run-py", root);
+  const outBox = $("#py-out", root);
+  if (runBtn) {
+    runBtn.onclick = async () => {
+      const fillVals = State.answers.fill[big.id];
+      const code = buildPythonSource(big, fillVals);
+      outBox.classList.remove("hidden", "err");
+      outBox.textContent = "⏳ 正在准备 Python 运行环境…（首次加载较慢）";
+      runBtn.disabled = true;
+      try {
+        const py = await ensurePyodide();
+        outBox.textContent = "▶ 运行中…\n";
+        // 捕获 stdout
+        py.runPython(`import sys, io; sys.stdout = io.StringIO()`);
+        let stdout = "";
+        try {
+          py.runPython(code);
+          stdout = py.runPython(`sys.stdout.getvalue()`);
+          outBox.textContent = "✅ 运行成功（仅供参考，不代表得分）\n\n--- stdout ---\n" + (stdout || "(无输出)");
+        } catch (e) {
+          outBox.classList.add("err");
+          outBox.textContent = "❌ 运行出错（仅供参考）\n\n" + String(e.message || e);
+        }
+      } catch (e) {
+        outBox.classList.add("err");
+        outBox.textContent = "⚠ 无法启动 Pyodide：\n" + String(e.message || e) +
+          "\n\n提示：请确认网络可访问 cdn.jsdelivr.net；判分功能不受影响，可正常交卷。";
+      } finally {
+        runBtn.disabled = false;
+      }
+    };
+  }
+}
+
+/* ================================================================
+ * [区 5] 计算机网络填空题模块
+ * 结构同 Python：若干空，规范化字符串比对自动判分
+ * ================================================================ */
+function renderNetFill(big) {
+  State.answers.fill[big.id] = State.answers.fill[big.id] || {};
+  const fillVals = State.answers.fill[big.id];
+  const blanksHTML = big.blanks.map((b) => `
+    <div class="blank-row">
+      <label>${b.label}（${b.score} 分）</label>
+      <input class="net-input" type="text" data-bid="${b.id}"
+             value="${(fillVals[b.id] || "").replace(/"/g, "&quot;")}"
+             placeholder="填写答案…" ${State.submitted ? "disabled" : ""}>
+    </div>`).join("");
+  return `
+  <div class="card" data-qid="${big.id}">
+    <h3>${big.title}（共 ${big.score} 分）
+      <span class="badge auto">机器判分</span>
+    </h3>
+    <div class="q-stem">${big.desc}</div>
+    ${blanksHTML}
+    <div class="note">判分规则：忽略大小写与空格，标准答案或等价写法命中即得分。</div>
+  </div>`;
+}
+
+function bindNetFill(root, big) {
+  $$("input[data-bid]", root).forEach(inp => {
+    inp.oninput = () => { State.answers.fill[big.id][inp.dataset.bid] = inp.value; };
+  });
+}
+
+/* ================================================================
+ * [区 6] 三视图补线模块（重点：Canvas 画/撤/清/重做 + 判分）
+ * ----------------------------------------------------------------
+ * - 底图由 big.baseSvg 提供（内嵌 SVG），缩放清晰
+ * - 学生在线条层 Canvas 上拖拽画直线段，区分实线/虚线
+ * - 判分：学生线段与某条标准线 端点距离 & 方向 & 长度 在容差内且类型一致 → 给分
+ * ================================================================ */
+const VB_W = 360, VB_H = 260;   // 与 baseSvg viewBox 一致
+
+function renderThreeView(big) {
+  State.answers.draw[big.id] = State.answers.draw[big.id] || [];
+  return `
+  <div class="card" data-qid="${big.id}">
+    <h3>${big.title}（共 ${big.score} 分）
+      <span class="badge auto">机器判分</span><span class="badge manual">需人工复核</span>
+    </h3>
+    <div class="q-stem">${big.desc}</div>
+    <div class="cv-toolbar">
+      <span>线条类型：</span>
+      <div class="seg" id="seg-type">
+        <button data-type="solid" class="on">实线（可见）</button>
+        <button data-type="dashed">虚线（不可见）</button>
+      </div>
+      <button class="btn ghost" id="cv-del" title="开启后点击线条即可删除（用于清理辅助线）">✂ 删除线条</button>
+      <button class="btn ghost" id="cv-undo">↶ 撤销</button>
+      <button class="btn ghost" id="cv-redo">↷ 重做</button>
+      <button class="btn ghost" id="cv-clear">🗑 清空</button>
+      <span class="hint" id="cv-hint">在下方绘图区按住拖拽画直线段</span>
+    </div>
+    <div class="cv-wrap" style="position:relative;">
+      <!-- 底图层：SVG 矢量 -->
+      <div style="position:absolute;inset:0;">${big.baseSvg}</div>
+      <!-- 网格层 -->
+      <canvas id="cv-grid" width="${VB_W}" height="${VB_H}" style="position:absolute;inset:0;opacity:.35;"></canvas>
+      <!-- 学生线条层 -->
+      <canvas id="cv-draw" width="${VB_W}" height="${VB_H}" style="position:relative;"></canvas>
+    </div>
+    <div class="note">网格每格 10px，便于定位。几何匹配存在误差，交卷后建议结合「人工复核」确认。</div>
+  </div>`;
+}
+
+function bindThreeView(root, big) {
+  const drawCv = $("#cv-draw", root);
+  const gridCv = $("#cv-grid", root);
+  const ctx = drawCv.getContext("2d");
+  const gctx = gridCv.getContext("2d");
+  let curType = "solid";
+  let delMode = false;          // 删除模式：开启后单击线条即删除（辅助线清理）
+  let hoverHit = -1;            // 删除模式下鼠标悬停命中的线段下标
+  let strokes = State.answers.draw[big.id].slice();  // 已画线段
+  let redoStack = [];
+  let drawing = false, sx = 0, sy = 0;
+  const HIT_R = 6;              // 命中半径（viewBox 单位）
+  const hintEl = $("#cv-hint", root);
+  const delBtn = $("#cv-del", root);
+
+  // 画布坐标映射（CSS 尺寸 → viewBox 坐标）
+  function toVB(canvas, ev) {
+    const r = canvas.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * VB_W;
+    const y = (ev.clientY - r.top) / r.height * VB_H;
+    return { x, y };
+  }
+
+  // 画网格
+  function drawGrid() {
+    gctx.clearRect(0, 0, VB_W, VB_H);
+    gctx.strokeStyle = "#dfe4ea"; gctx.lineWidth = 0.5;
+    for (let x = 0; x <= VB_W; x += 10) { gctx.beginPath(); gctx.moveTo(x, 0); gctx.lineTo(x, VB_H); gctx.stroke(); }
+    for (let y = 0; y <= VB_H; y += 10) { gctx.beginPath(); gctx.moveTo(0, y); gctx.lineTo(VB_W, y); gctx.stroke(); }
+  }
+
+  // 点到线段的距离（用于删除命中检测）
+  function distToSeg(px, py, s) {
+    const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((px - s.x1) * dx + (py - s.y1) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (s.x1 + t * dx), py - (s.y1 + t * dy));
+  }
+  function hitTest(px, py) {
+    let hit = -1, best = HIT_R;
+    strokes.forEach((s, i) => {
+      const d = distToSeg(px, py, s);
+      if (d < best) { best = d; hit = i; }
+    });
+    return hit;
+  }
+
+  // 重绘所有线段（删除模式下命中项高亮为橙色粗线）
+  function redraw() {
+    ctx.clearRect(0, 0, VB_W, VB_H);
+    strokes.forEach((s, i) => {
+      const hot = delMode && i === hoverHit;
+      ctx.strokeStyle = hot ? "#e66100"
+                      : (s.type === "dashed" ? "#e01b24" : "#1a5fb4");
+      ctx.lineWidth = hot ? 3.2 : 1.8;
+      ctx.setLineDash(s.type === "dashed" ? [5, 4] : []);
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+      if (hot) { // 命中端点小圆点，强化可删除反馈
+        ctx.setLineDash([]); ctx.fillStyle = "#e66100";
+        [ [s.x1, s.y1], [s.x2, s.y2] ].forEach(([hx, hy]) => {
+          ctx.beginPath(); ctx.arc(hx, hy, 2.4, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+    });
+    ctx.setLineDash([]);
+    drawCv.style.cursor = delMode ? (hoverHit >= 0 ? "pointer" : "not-allowed") : "crosshair";
+  }
+
+  // 删除模式开关
+  function setDelMode(on) {
+    if (State.submitted) return;
+    delMode = on; hoverHit = -1;
+    delBtn.classList.toggle("on", on);
+    delBtn.textContent = on ? "✓ 删除模式（点击线条删除）" : "✂ 删除线条";
+    if (hintEl) hintEl.textContent = on ? "删除模式：点击任意线条即可删除（辅助线清理）" : "在下方绘图区按住拖拽画直线段";
+    redraw();
+  }
+
+  function persist() { State.answers.draw[big.id] = strokes.slice(); }
+
+  drawGrid(); redraw();
+
+  // 类型切换（切类型时自动退出删除模式）
+  $$("#seg-type button", root).forEach(b => {
+    b.onclick = () => {
+      if (State.submitted) return;
+      $$("#seg-type button", root).forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+      curType = b.dataset.type;
+      if (delMode) setDelMode(false);
+    };
+  });
+
+  // 删除模式开关
+  delBtn.onclick = () => setDelMode(!delMode);
+
+  // 画线段 / 删除命中
+  drawCv.onpointerdown = (ev) => {
+    if (State.submitted) return;
+    const p = toVB(drawCv, ev);
+    if (delMode) {               // 删除模式：单击命中即删，不进入拖拽绘制
+      const i = hitTest(p.x, p.y);
+      if (i >= 0) {
+        const [removed] = strokes.splice(i, 1);
+        redoStack.push(removed);     // 误删可「重做」找回
+        hoverHit = -1; persist(); redraw();
+      }
+      return;
+    }
+    drawing = true; sx = p.x; sy = p.y;
+    drawCv.setPointerCapture(ev.pointerId);
+  };
+  drawCv.onpointermove = (ev) => {
+    const p = toVB(drawCv, ev);
+    if (delMode) {               // 悬停高亮，提示哪条会被删
+      const i = hitTest(p.x, p.y);
+      if (i !== hoverHit) { hoverHit = i; redraw(); }
+      return;
+    }
+    if (!drawing) return;
+    redraw();
+    ctx.strokeStyle = curType === "dashed" ? "#e01b24" : "#1a5fb4";
+    ctx.lineWidth = 1.8; ctx.setLineDash(curType === "dashed" ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  drawCv.onpointerup = (ev) => {
+    if (!drawing) return;
+    drawing = false;
+    const p = toVB(drawCv, ev);
+    // 过短的点击忽略
+    if (Math.hypot(p.x - sx, p.y - sy) > 4) {
+      strokes.push({ x1: sx, y1: sy, x2: p.x, y2: p.y, type: curType });
+      redoStack = [];
+      persist();
+    }
+    redraw();
+  };
+
+  $("#cv-undo", root).onclick = () => {
+    if (State.submitted) return;
+    if (!strokes.length) return;
+    redoStack.push(strokes.pop()); persist(); redraw();
+  };
+  $("#cv-redo", root).onclick = () => {
+    if (State.submitted) return;
+    if (!redoStack.length) return;
+    strokes.push(redoStack.pop()); persist(); redraw();
+  };
+  $("#cv-clear", root).onclick = () => {
+    if (State.submitted) return;
+    if (strokes.length) { redoStack = strokes.slice(); }
+    strokes = []; persist(); redraw();
+  };
+}
+
+/* 三视图判分：线段匹配（端点距离 + 方向 + 长度 + 类型） */
+function judgeThreeView(big) {
+  const strokes = State.answers.draw[big.id] || [];
+  const used = new Set();
+  const detail = [];
+  let got = 0;
+  big.lines.forEach(std => {
+    let hit = -1, best = Infinity;
+    strokes.forEach((s, si) => {
+      if (used.has(si)) return;
+      if (s.type !== std.type) return;
+      // 双向端点距离：s 的起点近 std 起点 & 终点近 std 终点，或反向
+      const d1 = Math.hypot(s.x1 - std.x1, s.y1 - std.y1) + Math.hypot(s.x2 - std.x2, s.y2 - std.y2);
+      const d2 = Math.hypot(s.x1 - std.x2, s.y1 - std.y2) + Math.hypot(s.x2 - std.x1, s.y2 - std.y1);
+      const d = Math.min(d1, d2);
+      if (d < best) { best = d; hit = si; }
+    });
+    const ok = hit >= 0 && best <= (std.tolerance || 10) * 2;
+    if (ok) { used.add(hit); got += std.score; }
+    detail.push({ id: std.id, desc: std.desc, score: std.score, ok, type: std.type });
+  });
+  return { got, total: big.score, detail };
+}
+
+/* ================================================================
+ * [区 7] 答题卡 / 交卷 / 得分明细
+ * ================================================================ */
+function openSheet() {
+  const mk = (id) => State.marked[id] ? "★" : "";
+  const buildSec = (subj) => {
+    const cfg = EXAM_DATA[subj];
+    const choiceCells = cfg.choice.map((c, i) => {
+      const ans = State.answers.choice[c.id];
+      const cls = ans !== undefined ? "answered" : "";
+      return `<div class="cell ${cls}" onclick="gotoQ('${subj}',${i})">${i + 1}<br><span style="font-size:10px">${mk(c.id)}</span></div>`;
+    }).join("");
+    const bigCells = cfg.big.map((b, i) => {
+      const no = cfg.choice.length + i + 1;
+      let done = false;
+      if (b.type === "python_fill" || b.type === "net_fill") {
+        done = Object.values(State.answers.fill[b.id] || {}).some(v => (v || "").trim());
+      } else if (b.type === "three_view") {
+        done = (State.answers.draw[b.id] || []).length > 0;
+      }
+      return `<div class="cell big ${done ? "answered" : ""}" onclick="gotoQ('${subj}',${no - 1})">${no}<br><span style="font-size:10px">${b.title.slice(0, 4)}</span></div>`;
+    }).join("");
+    return `<div class="sheet-sec">
+      <h4>${cfg.name}（选择题 1-${cfg.choice.length} / 大题 ${cfg.choice.length + 1}-${cfg.choice.length + cfg.big.length}）</h4>
+      <div class="grid">${choiceCells}${bigCells}</div>
+    </div>`;
+  };
+
+  const html = `
+  <div class="mask" id="sheet-mask" onclick="if(event.target===this)closeSheet()">
+    <div class="modal">
+      <button class="close" onclick="closeSheet()">×</button>
+      <h2>答题卡</h2>
+      ${buildSec("it")}
+      ${buildSec("gt")}
+      <div class="legend">
+        <span><i style="background:#fff;border:1px solid #ccc"></i>未答</span>
+        <span><i style="background:#e6f7ee;border:1px solid #2ec27e"></i>已答</span>
+        <span>★ 标记</span>
+      </div>
+      <div class="note">点击题号可跳转。交卷后可查看得分明细。</div>
+    </div>
+  </div>`;
+  const old = $("#sheet-mask"); if (old) old.remove();
+  document.body.insertAdjacentHTML("beforeend", html);
+}
+function closeSheet() { const m = $("#sheet-mask"); if (m) m.remove(); }
+function refreshSheetIfOpen() { if ($("#sheet-mask")) { openSheet(); } }
+
+/* 跳到指定题 */
+function gotoQ(subj, idx) {
+  State.subject = subj;
+  State.qIndex = idx;
+  syncTabs();
+  render();
+  closeSheet();
+}
+
+/* 交卷确认 + 判分 + 明细 */
+function confirmSubmit() {
+  if (State.submitted) { toast("已交卷，无需重复操作"); return; }
+  const html = `
+  <div class="mask" id="sub-mask">
+    <div class="modal">
+      <h2>确认交卷？</h2>
+      <p>交卷后将<b>锁定作答</b>，并显示得分明细（机器判分 + 需人工复核项）。</p>
+      <div style="text-align:right;margin-top:14px;">
+        <button class="btn ghost" onclick="document.getElementById('sub-mask').remove()">继续考试</button>
+        <button class="btn orange" onclick="doSubmit()">确认交卷</button>
+      </div>
+    </div>
+  </div>`;
+  const old = $("#sub-mask"); if (old) old.remove();
+  document.body.insertAdjacentHTML("beforeend", html);
+}
+
+function doSubmit() {
+  State.submitted = true;
+  stopTimer();
+  const m = $("#sub-mask"); if (m) m.remove();
+  const score = gradeAll();
+  showScoreModal(score);
+  render(); // 锁定界面
+}
+
+/* 全卷判分 */
+function gradeAll() {
+  const r = { it: { choice: 0, choiceTotal: 0, big: [], bigGot: 0, bigTotal: 0 },
+              gt: { choice: 0, choiceTotal: 0, big: [], bigGot: 0, bigTotal: 0 } };
+  ["it", "gt"].forEach(subj => {
+    const cfg = EXAM_DATA[subj];
+    // 选择题
+    let cGot = 0;
+    cfg.choice.forEach(c => {
+      const sel = State.answers.choice[c.id];
+      if (sel !== undefined && sel === c.answer) cGot += 5;
+    });
+    r[subj].choice = cGot;
+    r[subj].choiceTotal = cfg.choice.length * 5;
+    // 大题
+    let bGot = 0, bTotal = 0;
+    cfg.big.forEach(b => {
+      bTotal += b.score;
+      if (b.type === "python_fill" || b.type === "net_fill") {
+        let got = 0; const details = [];
+        const fillVals = State.answers.fill[b.id] || {};
+        b.blanks.forEach(bl => {
+          const ok = judgeBlank(fillVals[bl.id], bl);
+          if (ok) got += bl.score;
+          details.push({ label: bl.label, score: bl.score, ok,
+            val: fillVals[bl.id] || "", answer: bl.answer });
+        });
+        bGot += got;
+        r[subj].big.push({ title: b.title, got, total: b.score, kind: "fill", details, manual: false });
+      } else if (b.type === "three_view") {
+        const res = judgeThreeView(b);
+        bGot += res.got;
+        r[subj].big.push({ title: b.title, got: res.got, total: b.score, kind: "view",
+          details: res.detail, manual: true });
+      } else {
+        r[subj].big.push({ title: b.title, got: 0, total: b.score, kind: "ph", details: [], manual: false });
+      }
+    });
+    r[subj].bigGot = bGot;
+    r[subj].bigTotal = bTotal;
+  });
+  return r;
+}
+
+function showScoreModal(r) {
+  const row = (k, v, t) => `<div class="score-row"><span>${k}</span><span>${v} / ${t}</span></div>`;
+  const bigLines = (subj) => r[subj].big.map(b => {
+    const tag = b.manual ? `<span class="badge manual">含人工复核</span>` : `<span class="badge auto">机器判分</span>`;
+    const dts = b.details.map(d =>
+      `<div class="detail-line">· ${d.label || d.desc}（${d.score} 分）：
+        <span class="${d.ok ? "right" : "wrong"}">${d.ok ? "✔ 得分" : "✘ 未得分"}</span>
+        ${d.val !== undefined ? `　你的作答：${d.val || "（空）"}` : ""}
+        ${d.answer !== undefined && !d.ok ? `　参考答案：${d.answer}` : ""}</div>`).join("");
+    return `<div style="margin:8px 0;">
+      <div class="score-row"><span>${b.title} ${tag}</span><span>${b.got} / ${b.total}</span></div>
+      ${dts}
+    </div>`;
+  }).join("");
+
+  const itTotal = r.it.choice + r.it.bigGot;
+  const gtTotal = r.gt.choice + r.gt.bigGot;
+  const allTotal = itTotal + gtTotal;
+
+  const html = `
+  <div class="mask" id="score-mask">
+    <div class="modal" style="max-width:680px;">
+      <h2>交卷成功 · 得分明细</h2>
+      <h4 style="margin:12px 0 4px;color:var(--primary-d)">【信息技术】</h4>
+      ${row("选择题（12×5）", r.it.choice, r.it.choiceTotal)}
+      ${bigLines("it")}
+      ${row("<b>信息技术小计</b>", itTotal, 150)}
+      <h4 style="margin:16px 0 4px;color:var(--primary-d)">【通用技术】</h4>
+      ${row("选择题（12×5）", r.gt.choice, r.gt.choiceTotal)}
+      ${bigLines("gt")}
+      ${row("<b>通用技术小计</b>", gtTotal, 150)}
+      <div class="score-row total"><span>总分</span><span>${allTotal} / 300</span></div>
+      <div class="note">说明：选择题、Python 补空、网络填空为<b>机器判分</b>；三视图补线为几何匹配自动给分，<b>建议人工复核</b>。占位题不计分。</div>
+      <div style="text-align:right;margin-top:12px;">
+        <button class="btn" onclick="document.getElementById('score-mask').remove()">关闭</button>
+      </div>
+    </div>
+  </div>`;
+  const old = $("#score-mask"); if (old) old.remove();
+  document.body.insertAdjacentHTML("beforeend", html);
+}
+
+/* ================================================================
+ * [区 8] 路由与初始化（含倒计时）
+ * ================================================================ */
+function syncTabs() {
+  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.subj === State.subject));
+}
+
+function render() {
+  const list = flatList(State.subject);
+  const cur = list[State.qIndex] || list[0];
+  const wrap = $("#main");
+
+  let html = "";
+  if (cur.kind === "choice") {
+    html = renderChoice(cur.data, State.subject);
+  } else {
+    const b = cur.data;
+    if (b.type === "python_fill") html = renderPythonFill(b, State.subject);
+    else if (b.type === "net_fill") html = renderNetFill(b);
+    else if (b.type === "three_view") html = renderThreeView(b);
+    else html = `<div class="card"><h3>${b.title}（${b.score} 分）</h3>
+        <div class="q-stem">${b.desc}</div>
+        <div class="note">本题为后续迭代预留，暂不计分。</div></div>`;
+  }
+  wrap.innerHTML = html;
+
+  // 绑定交互
+  const root = wrap.firstElementChild;
+  if (cur.kind === "choice") bindChoice(root, cur.data);
+  else if (cur.data.type === "python_fill") bindPythonFill(root, cur.data);
+  else if (cur.data.type === "net_fill") bindNetFill(root, cur.data);
+  else if (cur.data.type === "three_view") bindThreeView(root, cur.data);
+
+  if (State.submitted) wrap.classList.add("locked");
+  else wrap.classList.remove("locked");
+}
+
+function nav(delta) {
+  const list = flatList(State.subject);
+  let i = State.qIndex + delta;
+  if (i < 0) i = 0;
+  if (i >= list.length) i = list.length - 1;
+  State.qIndex = i;
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* 倒计时 */
+let timerId = null, remainSec = 0;
+function startTimer() {
+  remainSec = (EXAM_DATA.meta.durationMin || 90) * 60;
+  tickTimer();
+  timerId = setInterval(() => {
+    remainSec--;
+    tickTimer();
+    if (remainSec <= 0) {
+      toast("考试时间到，系统自动交卷", 3000);
+      setTimeout(() => { if (!State.submitted) doSubmit(); }, 800);
+    }
+  }, 1000);
+}
+function tickTimer() {
+  const m = Math.floor(remainSec / 60), s = remainSec % 60;
+  const t = $("#timer");
+  t.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  if (remainSec <= 300) t.classList.add("urgent"); else t.classList.remove("urgent");
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+/* 事件绑定 */
+$$(".tab").forEach(t => {
+  t.onclick = () => {
+    if (State.submitted) return;
+    State.subject = t.dataset.subj;
+    State.qIndex = 0;
+    syncTabs(); render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+});
+$("#btn-prev").onclick = () => nav(-1);
+$("#btn-next").onclick = () => nav(1);
+$("#btn-sheet").onclick = () => openSheet();
+$("#btn-submit").onclick = () => confirmSubmit();
+
+/* 启动 */
+syncTabs();
+render();
+startTimer();
+</script>
+
+<!-- ================================================================
+ * 使用说明（可折叠，附在页面底部）
+ * ================================================================ -->
+<div class="main" style="max-width:960px;margin:0 auto;padding-top:0;">
+  <div class="card">
+    <h3>使用说明 / 二次开发指引</h3>
+    <details>
+      <summary style="cursor:pointer;color:var(--primary);font-weight:600;">点击展开：如何替换题库、新增题目、判分规则、运行须知</summary>
+      <div style="margin-top:10px;font-size:14px;line-height:1.8;">
+        <p><b>1. 如何替换选择题题库：</b>打开本 HTML，找到 <code>EXAM_DATA.it.choice</code> / <code>EXAM_DATA.gt.choice</code>，
+        把 <code>buildPlaceholders(...)</code> 换成真实数组即可，元素结构：<br>
+        <code>{ id, stem, options:[A,B,C,D], answer: 0~3 }</code>。</p>
+        <p><b>2. 如何新增 Python 补空题：</b>在 <code>EXAM_DATA.it.big</code> 追加对象，
+        <code>type:"python_fill"</code>，用 <code>template</code> 写带 <code>___1___</code> 的程序，
+        <code>blanks</code> 里逐空给出 <code>score / answer / accept(等价写法白名单)</code>。</p>
+        <p><b>3. 如何新增网络填空题：</b>在 <code>EXAM_DATA.it.big</code> 追加 <code>type:"net_fill"</code>，
+        结构同 Python（无 template，仅 blanks）。</p>
+        <p><b>4. 如何新增三视图题：</b>在 <code>EXAM_DATA.gt.big</code> 追加 <code>type:"three_view"</code>，
+        <code>baseSvg</code> 为矢量底图（viewBox 建议 0 0 360 260），
+        <code>lines</code> 为每条标准线 <code>{id,view,score,type,x1,y1,x2,y2,tolerance}</code>。</p>
+        <p><b>5. 判分规则：</b>选择/填空用规范化字符串比对（去空格、忽略大小写、白名单等价）；
+        三视图用端点距离+方向+长度+线型容差匹配，并保留人工复核标记。</p>
+        <p><b>6. 运行 Python 注意：</b>首次加载 Pyodide 较慢（约数秒~十几秒），
+        <b>需要联网</b>访问 cdn.jsdelivr.net；断网时「运行」会提示不可用，但<b>判分与交卷不受影响</b>。</p>
+        <p><b>7. 配置时长：</b>修改 <code>EXAM_DATA.meta.durationMin</code>（默认 90 分钟）。</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+</body>
+</html>
